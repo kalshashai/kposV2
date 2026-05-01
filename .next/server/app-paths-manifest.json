@@ -1,0 +1,16 @@
+{
+  "/api/fiscal/execute/route": "app/api/fiscal/execute/route.js",
+  "/api/invoices/route": "app/api/invoices/route.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js",
+  "/(auth)/login/page": "app/(auth)/login/page.js",
+  "/page": "app/page.js",
+  "/(protected)/cash-register/page": "app/(protected)/cash-register/page.js",
+  "/(protected)/dashboard/page": "app/(protected)/dashboard/page.js",
+  "/(protected)/inventory/page": "app/(protected)/inventory/page.js",
+  "/(protected)/invoices/page": "app/(protected)/invoices/page.js",
+  "/(protected)/pos/page": "app/(protected)/pos/page.js",
+  "/(protected)/reports/page": "app/(protected)/reports/page.js",
+  "/(protected)/scheduler/page": "app/(protected)/scheduler/page.js",
+  "/(protected)/users/page": "app/(protected)/users/page.js"
+}

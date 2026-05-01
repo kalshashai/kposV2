@@ -1,0 +1,351 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum InvoiceStatus {
+  PENDING
+  PRINTED
+  FAILED
+  RECLAIMED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  PARTIAL
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  CHECK
+  TRANSFER
+}
+
+enum ItemStatus {
+  PENDING
+  ADDED
+  FAILED
+}
+
+enum CashSessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashTransactionType {
+  SALE
+  CASH_IN
+  CASH_OUT
+  OPENING
+  CLOSING
+}
+
+enum TaskScheduleType {
+  DAILY
+  WEEKLY
+  MONTHLY
+  ONCE
+}
+
+enum TaskReportType {
+  DAILY
+  PERIODIC
+  STATE
+}
+
+enum FiscalJobStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id                String            @id @default(cuid())
+  username          String            @unique
+  email             String            @unique
+  emailVerified     DateTime?
+  image             String?
+  passwordHash      String?
+  firstName         String?
+  lastName          String?
+  isActive          Boolean           @default(true)
+  isAdmin           Boolean           @default(false)
+  lastLoginAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  accounts          Account[]
+  sessions          Session[]
+  userRoles         UserRole[]
+  auditLogs         AuditLog[]
+  openedSessions    CashSession[]     @relation("OpenedBySessions")
+  closedSessions    CashSession[]     @relation("ClosedBySessions")
+  cashTransactions  CashTransaction[] @relation("PerformedByTransactions")
+  invoicesCreated   Invoice[]         @relation("CreatedByInvoices")
+  invoicesUpdated   Invoice[]         @relation("UpdatedByInvoices")
+  invoicesPrinted   Invoice[]         @relation("PrintedByInvoices")
+  invoicesReclaimed Invoice[]         @relation("ReclaimedByInvoices")
+  fiscalJobs        FiscalJob[]       @relation("TriggeredByFiscalJobs")
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+model Role {
+  id              String           @id @default(cuid())
+  name            String           @unique
+  description     String?
+  isSystemRole    Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+}
+
+model Permission {
+  id              String           @id @default(cuid())
+  name            String           @unique
+  description     String?
+  resource        String
+  action          String
+  createdAt       DateTime         @default(now())
+  rolePermissions RolePermission[]
+}
+
+model UserRole {
+  id         String   @id @default(cuid())
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+}
+
+model RolePermission {
+  id           String     @id @default(cuid())
+  roleId       String
+  permissionId String
+  grantedAt    DateTime   @default(now())
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+}
+
+model Category {
+  id             String   @id @default(cuid())
+  categoryNumber Int?     @unique
+  name           String   @unique
+  description    String?
+  color          String   @default("#1f8a70")
+  icon           String   @default("package")
+  sortOrder      Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  items          Item[]
+}
+
+model Item {
+  id            String      @id @default(cuid())
+  itemCode      String      @unique
+  itemName      String
+  price         Decimal     @db.Decimal(10, 2)
+  unitOfMeasure String      @default("kom")
+  taxGroup      String      @default("E")
+  plu           Int?
+  stockQuantity Decimal     @default(0) @db.Decimal(12, 3)
+  status        ItemStatus  @default(PENDING)
+  photoUrl      String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  categoryId    String?
+  category      Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  invoiceItems  InvoiceItem[]
+
+  @@index([itemName])
+}
+
+model Invoice {
+  id                   String          @id @default(cuid())
+  uniqueInvoiceNumber  String          @unique
+  fiscalInvoiceNumber  String?         @unique
+  reclaimFiscalNumber  String?
+  customerName         String?
+  customerAddress      String?
+  customerTaxId        String?
+  customerPostalCode   String?
+  customerCity         String?
+  invoiceDate          DateTime        @default(now())
+  totalAmount          Decimal         @db.Decimal(10, 2)
+  taxAmount            Decimal         @default(0) @db.Decimal(10, 2)
+  paymentMethod        PaymentMethod   @default(CASH)
+  paymentStatus        PaymentStatus   @default(UNPAID)
+  status               InvoiceStatus   @default(PENDING)
+  itemsDescription     String?
+  fiscalResponse       Json?
+  reclaimResponse      Json?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  printedAt            DateTime?
+  reclaimedAt          DateTime?
+  createdById          String?
+  updatedById          String?
+  printedById          String?
+  reclaimedById        String?
+  createdBy            User?           @relation("CreatedByInvoices", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy            User?           @relation("UpdatedByInvoices", fields: [updatedById], references: [id], onDelete: SetNull)
+  printedBy            User?           @relation("PrintedByInvoices", fields: [printedById], references: [id], onDelete: SetNull)
+  reclaimedBy          User?           @relation("ReclaimedByInvoices", fields: [reclaimedById], references: [id], onDelete: SetNull)
+  items                InvoiceItem[]
+  cashTransactions     CashTransaction[]
+}
+
+model InvoiceItem {
+  id                 String   @id @default(cuid())
+  invoiceId          String
+  itemId             String?
+  itemCode           String
+  itemName           String
+  quantity           Decimal  @db.Decimal(10, 3)
+  unitOfMeasure      String   @default("kom")
+  unitPrice          Decimal  @db.Decimal(10, 2)
+  taxGroup           String   @default("E")
+  discountPercentage Decimal  @default(0) @db.Decimal(5, 2)
+  totalAmount        Decimal  @db.Decimal(10, 2)
+  createdAt          DateTime @default(now())
+  invoice            Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  item               Item?    @relation(fields: [itemId], references: [id], onDelete: SetNull)
+}
+
+model CashSession {
+  id              String             @id @default(cuid())
+  sessionNumber   String             @unique
+  openedAt        DateTime           @default(now())
+  closedAt        DateTime?
+  openingBalance  Decimal            @default(0) @db.Decimal(10, 2)
+  closingBalance  Decimal?           @db.Decimal(10, 2)
+  expectedBalance Decimal?           @db.Decimal(10, 2)
+  cashSalesTotal  Decimal            @default(0) @db.Decimal(10, 2)
+  cashInTotal     Decimal            @default(0) @db.Decimal(10, 2)
+  cashOutTotal    Decimal            @default(0) @db.Decimal(10, 2)
+  difference      Decimal            @default(0) @db.Decimal(10, 2)
+  status          CashSessionStatus  @default(OPEN)
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  openedById      String?
+  closedById      String?
+  openedBy        User?              @relation("OpenedBySessions", fields: [openedById], references: [id], onDelete: SetNull)
+  closedBy        User?              @relation("ClosedBySessions", fields: [closedById], references: [id], onDelete: SetNull)
+  transactions    CashTransaction[]
+}
+
+model CashTransaction {
+  id              String              @id @default(cuid())
+  sessionId       String
+  transactionType CashTransactionType
+  amount          Decimal             @db.Decimal(10, 2)
+  description     String
+  referenceNumber String?
+  invoiceId       String?
+  notes           String?
+  fiscalResponse  Json?
+  createdAt       DateTime            @default(now())
+  performedById   String?
+  session         CashSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  invoice         Invoice?            @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  performedBy     User?               @relation("PerformedByTransactions", fields: [performedById], references: [id], onDelete: SetNull)
+}
+
+model ScheduledTask {
+  id             String           @id @default(cuid())
+  name           String
+  scheduleType   TaskScheduleType
+  reportType     TaskReportType
+  scheduleTime   String
+  scheduleDays   Json?
+  scheduledDate  DateTime?
+  monthlyDates   Json?
+  params         Json?
+  enabled        Boolean          @default(true)
+  lastExecutedAt DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  executionLogs  ExecutionLog[]
+}
+
+model ExecutionLog {
+  id          String         @id @default(cuid())
+  taskId      String?
+  taskName    String
+  reportType  TaskReportType
+  success     Boolean
+  error       String?
+  response    Json?
+  createdAt   DateTime       @default(now())
+  task        ScheduledTask? @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model FiscalJob {
+  id              String          @id @default(cuid())
+  operation       String
+  status          FiscalJobStatus @default(PENDING)
+  requestPayload  Json?
+  responsePayload Json?
+  errorMessage    String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  triggeredById   String?
+  triggeredBy     User?           @relation("TriggeredByFiscalJobs", fields: [triggeredById], references: [id], onDelete: SetNull)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  resource   String?
+  resourceId String?
+  details    Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}

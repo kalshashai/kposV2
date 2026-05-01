@@ -1,0 +1,17 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      PORT: ${APP_PORT:-3000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "klab_postgres:host-gateway"
+    ports:
+      - "${APP_PORT:-3000}:${APP_PORT:-3000}"
+    command: >
+      sh -c "PORT=${APP_PORT:-3000} npm run start:bootstrap"
+    restart: unless-stopped

@@ -1,0 +1,12 @@
+.git
+.next
+node_modules
+.env
+*.log
+kpos/.git
+kpos/.vscode
+kpos/Programmers_Manual_v3.0.1.pdf
+kpos/XML examples
+kpos/static
+kpos/templates
+kpos/test_*.py
